@@ -1,14 +1,24 @@
 'use client';
 
-import { useState } from "react";
-import { products } from "@/lib/data";
+import { useState, useEffect } from "react";
 import ProductCard from "@/components/ProductCard";
 import { Package } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
+import { useOrders } from "@/context/OrderContext";
 
 export default function Home() {
   const { t } = useLanguage();
+  const { products } = useOrders();
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const cat = new URLSearchParams(window.location.search).get("category");
+      if (cat) {
+        setSelectedCategory(cat);
+      }
+    }
+  }, []);
 
   const categoryPills = ["ALL", "Gehu Atta", "Multigrain Atta", "Makka Atta", "Besan", "Bajra Atta", "Jowar Atta"];
 

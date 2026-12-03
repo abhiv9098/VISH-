@@ -60,3 +60,42 @@ a:active,
 [role="button"]:active {
   opacity: 0.92;
 }
+
+/* =========================================================
+   Thermal Receipt & Packaging Slip Print Optimization
+   ========================================================= */
+@media print {
+  /* Hide standard page elements and background UI */
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  header,
+  nav,
+  aside,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Make printable area fill thermal receipt roll (58mm - 80mm or standard A4) */
+  .thermal-slip-print-container {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  @page {
+    margin: 4mm;
+    size: auto;
+  }
+}
+

@@ -1,15 +1,26 @@
 'use client';
 
-import { useState } from 'react';
-import { products, Product } from '@/lib/data';
+import { useState, useEffect } from 'react';
+import { Product } from '@/lib/data';
+import { useOrders } from '@/context/OrderContext';
 import { Tag, TrendingUp, Save, CheckCircle, Search, RefreshCw, AlertCircle } from 'lucide-react';
 
 export default function PricesPage() {
+  const { products, updateProducts } = useOrders();
   const [productList, setProductList] = useState<Product[]>(products);
+  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!hasUnsavedEdits) {
+      setProductList(products);
+    }
+  }, [products, hasUnsavedEdits]);
 
   const handlePriceChange = (id: string, newPrice: number) => {
+    setHasUnsavedEdits(true);
     setProductList(prev => prev.map(p => {
       if (p.id === id) {
         const discount = p.originalPrice > 0 ? Math.round(((p.originalPrice - newPrice) / p.originalPrice) * 100) : 0;
@@ -20,6 +31,7 @@ export default function PricesPage() {
   };
 
   const handleOriginalPriceChange = (id: string, newOriginalPrice: number) => {
+    setHasUnsavedEdits(true);
     setProductList(prev => prev.map(p => {
       if (p.id === id) {
         const discount = newOriginalPrice > 0 ? Math.round(((newOriginalPrice - p.price) / newOriginalPrice) * 100) : 0;
@@ -30,11 +42,17 @@ export default function PricesPage() {
   };
 
   const toggleStock = (id: string) => {
+    setHasUnsavedEdits(true);
     setProductList(prev => prev.map(p => p.id === id ? { ...p, inStock: !p.inStock } : p));
   };
 
-  const handleSaveAll = () => {
-    // Save to local state/session
+  const handleSaveAll = async () => {
+    setIsSaving(true);
+    const ok = await updateProducts(productList);
+    setIsSaving(false);
+    if (ok) {
+      setHasUnsavedEdits(false);
+    }
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 3000);
   };
@@ -62,10 +80,11 @@ export default function PricesPage() {
 
         <button
           onClick={handleSaveAll}
-          className="flex items-center gap-2 bg-green-700 hover:bg-green-800 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm shrink-0"
+          disabled={isSaving}
+          className="flex items-center gap-2 bg-green-700 hover:bg-green-800 disabled:opacity-60 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm shrink-0 cursor-pointer"
         >
           {saveSuccess ? <CheckCircle size={18} /> : <Save size={18} />}
-          <span>{saveSuccess ? 'Prices Updated!' : 'Save All Prices'}</span>
+          <span>{isSaving ? 'Saving...' : saveSuccess ? 'Prices Updated!' : 'Save All Prices'}</span>
         </button>
       </div>
 

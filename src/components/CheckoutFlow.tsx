@@ -10,7 +10,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   Zap,
   Clock,
-  CheckCircle, 
+  CheckCircle,
+  CheckCircle2, 
   Truck, 
   CreditCard, 
   Banknote, 
@@ -30,7 +31,6 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import QRCode from 'qrcode';
-import { products } from '@/lib/data';
 import { checkDeliveryFeasibility } from '@/lib/delivery';
 
 type Step = 1 | 2 | 3 | 4;
@@ -41,7 +41,7 @@ interface CheckoutFlowProps {
 
 export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowProps) {
   const { cart, getCartTotal, clearCart, updateQuantity, addToCart } = useCart();
-  const { addOrder, customerProfile, updateCustomerProfile, deliverySettings } = useOrders();
+  const { addOrder, customerProfile, updateCustomerProfile, deliverySettings, products, storeSettings } = useOrders();
   const { language, t } = useLanguage();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -60,11 +60,31 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
     }
   }, [cart.length, productId, qtyParam, addToCart]);
 
-  // 3-Step Checkout Progress: 1: Details, 2: Address, 3: Payment
+  // 3-Step Checkout Progress: 1: Details, 2: Address, 3: Payment, 4: Success
   const [step, setStep] = useState<Step>(1);
   const [deliverySpeed, setDeliverySpeed] = useState<'express' | 'standard'>('standard');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isSubmittingRef = useRef(false);
+  const [confirmedOrder, setConfirmedOrder] = useState<{
+    id: string;
+    total: number;
+    deliveryEta: string;
+    address: string;
+    name: string;
+    paymentMethod: 'online' | 'cod';
+    advancePaid: number;
+    remainingAmount: number;
+  } | null>(null);
+
+  // Auto-redirect to order tracking after showing success screen
+  useEffect(() => {
+    if (step === 4 && confirmedOrder) {
+      const timer = setTimeout(() => {
+        router.push(`/order?newOrder=${confirmedOrder.id}`);
+      }, 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [step, confirmedOrder, router]);
 
   // Smooth scroll to top on step transition
   useEffect(() => {
@@ -91,6 +111,14 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
   const [paymentChoice, setPaymentChoice] = useState<'online' | 'cod'>('online');
   const [paymentSplit, setPaymentSplit] = useState<'full' | 'half'>('full');
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (!storeSettings.upiEnabled && storeSettings.codEnabled && paymentChoice === 'online') {
+      setPaymentChoice('cod');
+    } else if (!storeSettings.codEnabled && storeSettings.upiEnabled && paymentChoice === 'cod') {
+      setPaymentChoice('online');
+    }
+  }, [storeSettings.upiEnabled, storeSettings.codEnabled, paymentChoice]);
 
   // Delivery charge calculation
   const defaultFeasibility = {
@@ -120,8 +148,8 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
   const payableAmount = paymentSplit === 'half' ? halfAmount : total;
   const remainingOnDelivery = total - payableAmount;
 
-  const upiId = '9893249212@mbk';
-  const payeeName = 'Vishwakarma Atta Chakki';
+  const upiId = (storeSettings.upiId || '9893249212@upi').trim();
+  const payeeName = storeSettings.storeName || 'Vishwakarma Atta Chakki';
   const upiPayUrl = `upi://pay?pa=${upiId}&pn=${encodeURIComponent(payeeName)}&am=${payableAmount}&cu=INR&tn=${encodeURIComponent(`Vishwakarma Atta Order Rs.${payableAmount}`)}`;
 
   useEffect(() => {
@@ -318,12 +346,18 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
       clearCart();
       setIsSubmitting(false);
 
-      // Redirect to My Orders page
-      if (typeof window !== 'undefined') {
-        window.location.href = `/order?newOrder=${newOrderId}`;
-      } else {
-        router.push(`/order?newOrder=${newOrderId}`);
-      }
+      // Show success screen with big check icon and order details
+      setConfirmedOrder({
+        id: newOrderId,
+        total: total,
+        deliveryEta: chosenEta,
+        address: fullAddr,
+        name: customerInfo.name,
+        paymentMethod: paymentChoice,
+        advancePaid: actualPaid,
+        remainingAmount: actualRemaining
+      });
+      setStep(4);
     } catch (err) {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
@@ -339,20 +373,22 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
     <div className="min-h-[85vh] bg-[#fdfbf7] pt-4 sm:pt-6 pb-32 sm:pb-16 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
       
       {/* Page Title */}
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{displayTitle}</h1>
-          <p className="text-xs text-slate-500">
-            {language === 'hi' ? 'शुद्ध चक्की ताज़ा आटा सीधी डिलीवरी' : 'Pure Stone-Milled Chakki Fresh Flour Direct Delivery'}
-          </p>
+      {step !== 4 && (
+        <div className="flex justify-between items-center mb-6">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{displayTitle}</h1>
+            <p className="text-xs text-slate-500">
+              {language === 'hi' ? 'शुद्ध चक्की ताज़ा आटा सीधी डिलीवरी' : 'Pure Stone-Milled Chakki Fresh Flour Direct Delivery'}
+            </p>
+          </div>
+          <button 
+            onClick={() => router.push('/')} 
+            className="text-xs font-bold text-slate-500 hover:text-red-600 bg-white px-3 py-1.5 rounded-full border border-slate-200 transition cursor-pointer"
+          >
+            {language === 'hi' ? 'बाहर जाएं' : 'Exit'}
+          </button>
         </div>
-        <button 
-          onClick={() => router.push('/')} 
-          className="text-xs font-bold text-slate-500 hover:text-red-600 bg-white px-3 py-1.5 rounded-full border border-slate-200 transition cursor-pointer"
-        >
-          {language === 'hi' ? 'बाहर जाएं' : 'Exit'}
-        </button>
-      </div>
+      )}
 
       <div className="bg-white shadow-md rounded-2xl overflow-hidden border border-amber-900/10">
         
@@ -750,6 +786,7 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
             {/* Payment Method Option Cards (Matching Screenshot 2026-10-30 211057.png) */}
             <div className="space-y-3">
               {/* Option 1: UPI / Online Payment */}
+              {storeSettings.upiEnabled && (
               <div 
                 onClick={() => setPaymentChoice('online')}
                 className={`p-3.5 sm:p-4 rounded-2xl cursor-pointer transition flex items-center justify-between border-2 select-none ${
@@ -771,8 +808,10 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
                 </div>
                 <ChevronRight size={18} className={paymentChoice === 'online' ? 'text-[#0f6848]' : 'text-slate-400'} />
               </div>
+              )}
 
               {/* Option 2: Cash on Delivery */}
+              {storeSettings.codEnabled && (
               <div 
                 onClick={() => setPaymentChoice('cod')}
                 className={`p-3.5 sm:p-4 rounded-2xl cursor-pointer transition flex items-center justify-between border-2 select-none ${
@@ -800,6 +839,7 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
                   <div className="w-5 h-5 rounded-full border border-slate-300" />
                 )}
               </div>
+              )}
             </div>
 
             {paymentChoice === 'online' && (
@@ -924,6 +964,101 @@ export default function CheckoutFlow({ title = 'Order Checkout' }: CheckoutFlowP
               </button>
             </div>
 
+          </div>
+        )}
+
+        {/* STEP 4: ORDER PLACED SUCCESS SCREEN */}
+        {step === 4 && confirmedOrder && (
+          <div className="p-6 sm:p-12 text-center space-y-6 animate-in fade-in zoom-in-95 duration-300">
+            {/* Big Check Icon */}
+            <div className="relative inline-flex items-center justify-center my-2">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 ring-8 ring-emerald-50 shadow-md">
+                <CheckCircle2 size={64} className="text-emerald-600 stroke-[2.5]" />
+              </div>
+            </div>
+
+            {/* Success Heading & Subtitle */}
+            <div className="space-y-2">
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                Order placed successfully
+              </h2>
+              <p className="text-sm sm:text-base font-bold text-emerald-700">
+                {language === 'hi' ? 'ऑर्डर सफलतापूर्वक दर्ज हो गया!' : 'Your fresh flour order has been confirmed!'}
+              </p>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
+                {language === 'hi' 
+                  ? 'विश्वकर्मा आटा चक्की से शुद्ध ताज़ा आटा पीसकर आपकी ओर भेजा जाएगा।' 
+                  : 'Freshly milled 100% pure stone-ground flour is being prepared for your delivery.'}
+              </p>
+            </div>
+
+            {/* Order Details Card */}
+            <div className="bg-[#FFF8ED] border border-[#E8E0D2] rounded-2xl p-4 sm:p-5 max-w-md mx-auto text-left space-y-3 shadow-2xs">
+              <div className="flex items-center justify-between border-b border-amber-900/10 pb-2.5">
+                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                  {language === 'hi' ? 'ऑर्डर आईडी' : 'Order ID'}
+                </span>
+                <span className="font-mono font-black text-xs sm:text-sm text-emerald-950 bg-emerald-100/90 px-2.5 py-0.5 rounded-lg border border-emerald-300">
+                  {confirmedOrder.id}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <span className="text-slate-600 font-medium">
+                  {language === 'hi' ? 'कुल राशि' : 'Total Amount'}
+                </span>
+                <span className="font-black text-slate-900 text-base">₹{confirmedOrder.total}</span>
+              </div>
+
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <span className="text-slate-600 font-medium">
+                  {language === 'hi' ? 'भुगतान माध्यम' : 'Payment Mode'}
+                </span>
+                <span className="font-bold text-xs uppercase px-2 py-0.5 rounded-md bg-white border border-[#E8E0D2] text-slate-700">
+                  {confirmedOrder.paymentMethod === 'online' ? 'Online UPI' : 'Cash on Delivery (COD)'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-xs sm:text-sm">
+                <span className="text-slate-600 font-medium">
+                  {language === 'hi' ? 'डिलीवरी का समय' : 'Estimated Delivery'}
+                </span>
+                <span className="font-bold text-emerald-800">{confirmedOrder.deliveryEta}</span>
+              </div>
+
+              {confirmedOrder.address && (
+                <div className="text-xs border-t border-amber-900/10 pt-2 text-slate-600">
+                  <span className="font-bold block text-slate-700 mb-0.5">
+                    {language === 'hi' ? 'डिलीवरी का पता:' : 'Delivering to:'}
+                  </span>
+                  <p className="line-clamp-2 text-slate-600 leading-relaxed font-normal">{confirmedOrder.address}</p>
+                </div>
+              )}
+            </div>
+
+            {/* Action Buttons & Navigation */}
+            <div className="space-y-3 pt-2 max-w-md mx-auto">
+              <button
+                onClick={() => router.push(`/order?newOrder=${confirmedOrder.id}`)}
+                className="w-full bg-emerald-900 hover:bg-emerald-950 active:scale-98 text-amber-300 py-3.5 px-6 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-md transition cursor-pointer"
+              >
+                <span>{language === 'hi' ? 'ऑर्डर ट्रैक करें' : 'Track Order Status'}</span>
+                <ArrowRight size={18} />
+              </button>
+
+              <button
+                onClick={() => router.push('/')}
+                className="w-full bg-white hover:bg-slate-50 active:scale-98 text-slate-700 py-2.5 px-4 rounded-xl font-bold text-xs border border-slate-200 transition cursor-pointer"
+              >
+                {language === 'hi' ? 'होम पेज पर जाएं' : 'Continue Shopping'}
+              </button>
+
+              <p className="text-[11px] text-slate-400">
+                {language === 'hi' 
+                  ? 'कुछ पलों में आपको ऑर्डर ट्रैकिंग पेज पर भेजा जा रहा है...' 
+                  : 'Redirecting to your order tracking page in 3 seconds...'}
+              </p>
+            </div>
           </div>
         )}
 

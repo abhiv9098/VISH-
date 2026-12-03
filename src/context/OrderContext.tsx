@@ -2,7 +2,8 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { Order, getStatusDeliveryTiming, sampleOrders } from '@/lib/data';
+import { Order, Product, products as defaultProducts, getStatusDeliveryTiming, sampleOrders } from '@/lib/data';
+import { StoreSettings, defaultStoreSettings } from '@/lib/settings';
 
 export type DeliverySettings = {
   threshold: number;
@@ -41,6 +42,12 @@ type OrderContextType = {
   deleteOrder: (orderId: string) => Promise<boolean>;
   clearAllOrders: () => Promise<boolean>;
   fetchOrders: () => Promise<void>;
+  products: Product[];
+  updateProducts: (updatedProducts: Product[]) => Promise<boolean>;
+  fetchProducts: () => Promise<void>;
+  storeSettings: StoreSettings;
+  updateStoreSettings: (settings: StoreSettings) => Promise<boolean>;
+  fetchSettings: () => Promise<void>;
   deliverySettings: DeliverySettings;
   updateDeliverySettings: (settings: DeliverySettings) => void;
   customerProfile: CustomerProfile | null;
@@ -97,13 +104,65 @@ const OrderContext = createContext<OrderContextType | undefined>(undefined);
 
 export function OrderProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<Order[]>(sampleOrders);
+  const [products, setProducts] = useState<Product[]>(defaultProducts);
+  const [storeSettings, setStoreSettings] = useState<StoreSettings>(defaultStoreSettings);
   const [deliverySettings, setDeliverySettings] = useState<DeliverySettings>({
-    threshold: 500,
-    chargeBelow: 50,
-    chargeAbove: 20
+    threshold: defaultStoreSettings.freeDeliveryThreshold,
+    chargeBelow: defaultStoreSettings.deliveryChargeExpress,
+    chargeAbove: defaultStoreSettings.deliveryChargeStandard
   });
   const [customerProfile, setCustomerProfile] = useState<CustomerProfile | null>(null);
   const [lastSeenTime, setLastSeenTime] = useState<number>(0);
+
+  // Fetch products catalog from API
+  const fetchProducts = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/products?t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache' }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          setProducts(data);
+          try {
+            localStorage.setItem('vishwakarma_admin_products', JSON.stringify(data));
+          } catch {}
+        }
+      }
+    } catch {
+      // Ignore fetch errors during polling
+    }
+  }, []);
+
+  // Fetch store settings from API
+  const fetchSettings = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/settings?t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache' }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data === 'object') {
+          const merged: StoreSettings = { ...defaultStoreSettings, ...data };
+          setStoreSettings(merged);
+          const nextDelivery: DeliverySettings = {
+            threshold: merged.freeDeliveryThreshold,
+            chargeBelow: merged.deliveryChargeExpress,
+            chargeAbove: merged.deliveryChargeStandard
+          };
+          setDeliverySettings(nextDelivery);
+          try {
+            localStorage.setItem('vishwakarma_store_settings', JSON.stringify(merged));
+            localStorage.setItem('vishwakarma_delivery_settings', JSON.stringify(nextDelivery));
+          } catch {}
+        }
+      }
+    } catch {
+      // Ignore fetch errors during polling
+    }
+  }, []);
 
   // Fetch orders from API with guaranteed deduplication and reference equality preservation
   const fetchOrders = useCallback(async () => {
@@ -181,6 +240,8 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
 
     fetchOrders();
     fetchProfile();
+    fetchProducts();
+    fetchSettings();
 
     // Poll regularly while preserving reference equality (instant tab sync via BroadcastChannel)
     const interval = setInterval(fetchOrders, 4000);
@@ -189,25 +250,39 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     let channel: BroadcastChannel | null = null;
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       channel = new BroadcastChannel('vishwakarma_orders_channel');
-      channel.onmessage = () => {
-        fetchOrders();
+      channel.onmessage = (event) => {
+        if (event?.data?.type === 'PRODUCTS_CHANGED') {
+          fetchProducts();
+        } else if (event?.data?.type === 'SETTINGS_CHANGED') {
+          fetchSettings();
+        } else {
+          fetchOrders();
+        }
       };
     }
 
     const handleStorage = (e: StorageEvent) => {
       if (e.key === 'vishwakarma_orders_synced_at') {
         fetchOrders();
+      } else if (e.key === 'vishwakarma_products_synced_at') {
+        fetchProducts();
+      } else if (e.key === 'vishwakarma_settings_synced_at') {
+        fetchSettings();
       }
     };
 
     const handleVisibility = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         fetchOrders();
+        fetchProducts();
+        fetchSettings();
       }
     };
 
     const handleFocus = () => {
       fetchOrders();
+      fetchProducts();
+      fetchSettings();
     };
 
     window.addEventListener('storage', handleStorage);
@@ -215,6 +290,21 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     document.addEventListener('visibilitychange', handleVisibility);
 
     // Profile and settings from LocalStorage for the current device
+    const savedProducts = localStorage.getItem('vishwakarma_admin_products');
+    if (savedProducts) {
+      try {
+        const parsed = JSON.parse(savedProducts);
+        if (Array.isArray(parsed) && parsed.length > 0) setProducts(parsed);
+      } catch {}
+    }
+
+    const savedStoreSettings = localStorage.getItem('vishwakarma_store_settings');
+    if (savedStoreSettings) {
+      try {
+        setStoreSettings({ ...defaultStoreSettings, ...JSON.parse(savedStoreSettings) });
+      } catch {}
+    }
+
     const savedSettings = localStorage.getItem('vishwakarma_delivery_settings');
     if (savedSettings) {
       try { setDeliverySettings(JSON.parse(savedSettings)); } catch (e) { }
@@ -232,7 +322,7 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', handleFocus);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [fetchOrders, fetchProfile]);
+  }, [fetchOrders, fetchProfile, fetchProducts, fetchSettings]);
 
   // Unseen new orders check
   const hasUnseenNewOrder = orders.some(o => {
@@ -450,6 +540,72 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const broadcastSync = (type: 'ORDERS_CHANGED' | 'PRODUCTS_CHANGED' | 'SETTINGS_CHANGED', storageKey: string) => {
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(storageKey, Date.now().toString());
+        if ('BroadcastChannel' in window) {
+          const ch = new BroadcastChannel('vishwakarma_orders_channel');
+          ch.postMessage({ type, time: Date.now() });
+          ch.close();
+        }
+      }
+    } catch {}
+  };
+
+  const updateProducts = async (updatedProducts: Product[]): Promise<boolean> => {
+    setProducts(updatedProducts);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('vishwakarma_admin_products', JSON.stringify(updatedProducts));
+      } catch {}
+    }
+    try {
+      const res = await fetch('/api/products', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ products: updatedProducts })
+      });
+      if (res.ok) {
+        broadcastSync('PRODUCTS_CHANGED', 'vishwakarma_products_synced_at');
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const updateStoreSettings = async (settings: StoreSettings): Promise<boolean> => {
+    setStoreSettings(settings);
+    const nextDelivery: DeliverySettings = {
+      threshold: settings.freeDeliveryThreshold,
+      chargeBelow: settings.deliveryChargeExpress,
+      chargeAbove: settings.deliveryChargeStandard
+    };
+    setDeliverySettings(nextDelivery);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('vishwakarma_store_settings', JSON.stringify(settings));
+        localStorage.setItem('vishwakarma_delivery_settings', JSON.stringify(nextDelivery));
+      } catch {}
+    }
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings)
+      });
+      if (res.ok) {
+        broadcastSync('SETTINGS_CHANGED', 'vishwakarma_settings_synced_at');
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
   const updateDeliverySettings = (settings: DeliverySettings) => {
     setDeliverySettings(settings);
     if (typeof window !== 'undefined') {
@@ -488,6 +644,12 @@ export function OrderProvider({ children }: { children: React.ReactNode }) {
       deleteOrder,
       clearAllOrders,
       fetchOrders,
+      products,
+      updateProducts,
+      fetchProducts,
+      storeSettings,
+      updateStoreSettings,
+      fetchSettings,
       deliverySettings, 
       updateDeliverySettings,
       customerProfile, 

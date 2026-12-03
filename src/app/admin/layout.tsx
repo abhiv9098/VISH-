@@ -15,23 +15,44 @@ import {
   Bell,
   DoorOpen,
   Store,
-  Sparkles
+  Sparkles,
+  Tag,
+  Lock
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { useOrders } from '@/context/OrderContext';
+import AdminPinScreen from '@/components/AdminPinScreen';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
-  const { newOrdersCount } = useOrders();
+  const { newOrdersCount, storeSettings } = useOrders();
   const prevCountRef = useRef(newOrdersCount);
   const [mounted, setMounted] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(true);
+
+  const checkLockState = (requirePin: boolean) => {
+    if (typeof window === 'undefined') return true;
+    const manuallyLocked = localStorage.getItem('vishwakarma_admin_locked') === '1';
+    if (!requirePin && !manuallyLocked) return true;
+    try {
+      const rawSession = localStorage.getItem('vishwakarma_admin_session');
+      if (rawSession) {
+        const parsed = JSON.parse(rawSession);
+        if (parsed?.token && parsed?.expiresAt && Date.now() < Number(parsed.expiresAt)) {
+          return true;
+        }
+      }
+    } catch {}
+    return false;
+  };
 
   // Set page title & track client mount
   useEffect(() => {
     setMounted(true);
     document.title = "Vishwakarma Atta Chakki - Admin Panel";
-  }, []);
+    setIsUnlocked(checkLockState(storeSettings.requirePinOnEntry));
+  }, [storeSettings.requirePinOnEntry]);
 
   // Close mobile sidebar on route change
   useEffect(() => {
@@ -61,7 +82,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   // Play subtle chime when a new order arrives
   useEffect(() => {
-    if (newOrdersCount > prevCountRef.current) {
+    if (storeSettings.soundAlertsEnabled && newOrdersCount > prevCountRef.current) {
       try {
         const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
         const osc = audioCtx.createOscillator();
@@ -78,18 +99,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       } catch {}
     }
     prevCountRef.current = newOrdersCount;
-  }, [newOrdersCount]);
+  }, [newOrdersCount, storeSettings.soundAlertsEnabled]);
 
   // Admin View Navigation States
   const isDashboardActive = pathname === '/admin' || pathname === '/admin/';
   const isOrdersActive = pathname.startsWith('/admin/orders');
   const isProductsActive = pathname.startsWith('/admin/products');
+  const isPricesActive = pathname.startsWith('/admin/prices');
   const isCustomersActive = pathname.startsWith('/admin/customers');
   const isSettingsActive = pathname.startsWith('/admin/settings');
 
   const getTitle = () => {
     if (isOrdersActive) return 'Orders';
     if (isProductsActive) return 'Products';
+    if (isPricesActive) return 'Prices & Rates';
     if (isCustomersActive) return 'Customers';
     if (isSettingsActive) return 'Settings';
     return 'Dashboard';
@@ -118,6 +141,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       badge: null,
     },
     {
+      name: 'Prices',
+      href: '/admin/prices',
+      active: isPricesActive,
+      icon: Tag,
+      badge: null,
+    },
+    {
       name: 'Customers',
       href: '/admin/customers',
       active: isCustomersActive,
@@ -132,6 +162,28 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       badge: null,
     },
   ];
+
+  const handleLockNow = () => {
+    try {
+      localStorage.removeItem('vishwakarma_admin_session');
+      localStorage.setItem('vishwakarma_admin_locked', '1');
+    } catch {}
+    setSidebarOpen(false);
+    setIsUnlocked(false);
+  };
+
+  if (mounted && !isUnlocked) {
+    return (
+      <AdminPinScreen
+        onSuccess={() => {
+          try {
+            localStorage.removeItem('vishwakarma_admin_locked');
+          } catch {}
+          setIsUnlocked(true);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="flex h-screen h-[100dvh] bg-[#f3f4f6] text-gray-900 overflow-hidden relative w-full font-sans antialiased">
@@ -219,8 +271,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </ul>
         </nav>
         
-        {/* Footer Actions: Exit Admin / Logout */}
-        <div className="p-4 border-t border-[#0b482d]">
+        {/* Footer Actions: Lock Panel & Exit Admin / Logout */}
+        <div className="p-4 border-t border-[#0b482d] space-y-1.5">
+          <button
+            type="button"
+            onClick={handleLockNow}
+            className="flex items-center gap-2.5 px-3.5 py-2 w-full rounded-xl hover:bg-[#093a25] text-amber-200 hover:text-amber-100 text-xs font-medium transition cursor-pointer touch-manipulation group"
+            title="Lock Admin Panel with 6-Digit PIN"
+          >
+            <Lock size={15} className="text-amber-400 group-hover:scale-110 transition-transform" />
+            <span>Lock Panel</span>
+          </button>
           <Link 
             href="/"
             onClick={() => setSidebarOpen(false)}

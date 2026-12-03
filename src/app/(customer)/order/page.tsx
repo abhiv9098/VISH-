@@ -526,6 +526,32 @@ function MyOrdersContent() {
         </span>
       </div>
 
+      {/* Newly Placed Order Success Banner with Big Check Icon */}
+      {newOrderId && (
+        <div className="bg-emerald-50 border-2 border-emerald-500/40 rounded-2xl p-4 sm:p-5 shadow-sm mb-4 animate-in fade-in zoom-in-95 duration-300">
+          <div className="flex items-start sm:items-center gap-3.5">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 ring-4 ring-emerald-200/50 shrink-0 shadow-xs">
+              <CheckCircle2 size={32} className="stroke-[2.5]" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base sm:text-lg font-black text-emerald-950">
+                  Order placed successfully
+                </h2>
+                <span className="bg-emerald-200/80 text-emerald-900 font-mono text-[11px] font-black px-2 py-0.5 rounded-md border border-emerald-300">
+                  #{newOrderId}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-emerald-800 mt-0.5">
+                {language === 'hi' 
+                  ? 'आपका ऑर्डर सफलतापूर्वक दर्ज हो गया है! ताज़ा चक्की आटा पिसाई शुरू हो गई है।' 
+                  : 'Your order has been confirmed and forwarded for fresh chakki milling.'}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 2. Filter Tabs (Dark Forest Green #174D38 Selected with Gold Count Badge) */}
       {totalOrdersCount > 0 && (
         <div className="flex items-center gap-1.5 mb-4 overflow-x-auto pb-1 scrollbar-none">

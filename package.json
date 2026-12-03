@@ -6,7 +6,9 @@
     "dev": "next dev -H 0.0.0.0 -p 4000",
     "build": "next build",
     "start": "next start -H 0.0.0.0 -p 4000",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "playwright test",
+    "test:ui": "playwright test --ui"
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",

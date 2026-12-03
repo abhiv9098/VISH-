@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { products as initialProducts, Product } from '@/lib/data';
+import { Product } from '@/lib/data';
+import { useOrders } from '@/context/OrderContext';
 import Image from 'next/image';
 import {
   Plus, Edit2, Trash2, X, Save,
@@ -49,18 +50,7 @@ const CATEGORIES = [
 ];
 
 export default function ProductsPage() {
-  const [productsList, setProductsList] = useState<Product[]>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('vishwakarma_admin_products');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch {}
-      }
-    }
-    return initialProducts;
-  });
+  const { products: productsList, updateProducts } = useOrders();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
@@ -70,12 +60,9 @@ export default function ProductsPage() {
   const [formData, setFormData] = useState<ProductFormData>(emptyForm);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Persist products to localStorage
+  // Persist products to backend API & localStorage via OrderContext
   const saveProducts = (updated: Product[]) => {
-    setProductsList(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('vishwakarma_admin_products', JSON.stringify(updated));
-    }
+    void updateProducts(updated);
   };
 
   const showToast = (msg: string) => {

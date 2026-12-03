@@ -1,0 +1,200 @@
+[
+  {
+    "id": "p1",
+    "name": "Gehu ka Atta (Whole Wheat Flour)",
+    "nameHi": "गेहूं का आटा (होल व्हीट)",
+    "weight": "5 KG",
+    "price": 280,
+    "originalPrice": 330,
+    "discount": 15,
+    "rating": 4.8,
+    "reviews": 1245,
+    "image": "/images/wheat_flour.jpg",
+    "description": "Freshly milled from premium MP Sharbati wheat. Our chakki fresh gehu atta makes the softest rotis.",
+    "descriptionHi": "प्रीमियम एमपी शरबती गेहूं से ताज़ा पीसा गया। हमारा चक्की फ्रेश आटा सबसे नरम रोटियां बनाता है।",
+    "benefits": [
+      "High in fiber",
+      "No added preservatives",
+      "Milled upon order for freshness"
+    ],
+    "ingredients": [
+      "100% Sharbati Whole Wheat"
+    ],
+    "category": "Gehu Atta",
+    "inStock": true
+  },
+  {
+    "id": "p6",
+    "name": "Village Atta (Desi Chakki)",
+    "nameHi": "गांव का आटा (देसी चक्की)",
+    "weight": "5 KG",
+    "price": 240,
+    "originalPrice": 280,
+    "discount": 14,
+    "rating": 4.9,
+    "reviews": 2314,
+    "image": "/images/wheat_flour.jpg",
+    "description": "Traditional village-style chakki atta, coarsely ground for authentic taste and maximum nutrition.",
+    "descriptionHi": "पारंपरिक देसी चक्की आटा, असली स्वाद और भरपूर पोषण के लिए दरदरा पीसा हुआ।",
+    "benefits": [
+      "Coarsely ground for fiber",
+      "Authentic village taste",
+      "Keeps rotis soft longer"
+    ],
+    "ingredients": [
+      "100% Traditional Desi Wheat"
+    ],
+    "category": "Gehu Atta",
+    "inStock": true
+  },
+  {
+    "id": "p2",
+    "name": "Sharbati Atta (MP Sehore)",
+    "nameHi": "शरबती आटा (एमपी सिहोर)",
+    "weight": "5 KG",
+    "price": 320,
+    "originalPrice": 380,
+    "discount": 16,
+    "rating": 4.9,
+    "reviews": 890,
+    "image": "/images/wheat_flour.jpg",
+    "description": "Golden grains from the fertile fields of Sehore, MP. Known for sweet taste and ultra-soft rotis.",
+    "descriptionHi": "एमपी सिहोर के उपजाऊ खेतों से सुनहरे दाने। मीठे स्वाद और बेहद नरम रोटियों के लिए प्रसिद्ध।",
+    "benefits": [
+      "Naturally sweet taste",
+      "Rich in nutrients",
+      "Premium golden grain wheat"
+    ],
+    "ingredients": [
+      "100% MP Sehore Sharbati Wheat"
+    ],
+    "category": "Sharbati",
+    "inStock": true
+  },
+  {
+    "id": "p3",
+    "name": "Chana Sattu (Roasted Gram Flour)",
+    "nameHi": "चना सत्तू (भुना हुआ चना)",
+    "weight": "1 KG",
+    "price": 180,
+    "originalPrice": 210,
+    "discount": 14,
+    "rating": 4.7,
+    "reviews": 654,
+    "image": "/images/sattu_flour.jpg",
+    "description": "Pure roasted Bengal gram sattu. High protein energy drink mix and traditional stuffing.",
+    "descriptionHi": "शुद्ध भुने हुए चने का सत्तू। हाई प्रोटीन एनर्जी ड्रिंक और पारंपरिक भरावन के लिए उत्तम।",
+    "benefits": [
+      "High protein energy drink",
+      "Cooling for stomach",
+      "Zero preservatives"
+    ],
+    "ingredients": [
+      "100% Roasted Bengal Gram (Chana)"
+    ],
+    "category": "Sattu",
+    "inStock": true
+  },
+  {
+    "id": "p4",
+    "name": "Multigrain Atta (7 Grains)",
+    "nameHi": "मल्टीग्रेन आटा (7 अनाज)",
+    "weight": "5 KG",
+    "price": 340,
+    "originalPrice": 399,
+    "discount": 15,
+    "rating": 4.9,
+    "reviews": 840,
+    "image": "/images/multigrain_flour.jpg",
+    "description": "Power-packed blend of Wheat, Chana, Jowar, Bajra, Ragi, Oats, and Soya for complete family health.",
+    "descriptionHi": "गेहूं, चना, ज्वार, बाजरा, रागी, ओट्स और सोया का पौष्टिक मिश्रण, पूरे परिवार के स्वास्थ्य के लिए।",
+    "benefits": [
+      "Balanced glycemic index",
+      "Rich in 7 ancient grains",
+      "High dietary fiber"
+    ],
+    "ingredients": [
+      "Wheat (65%)",
+      "Chana (10%)",
+      "Jowar (5%)",
+      "Bajra (5%)",
+      "Ragi (5%)",
+      "Oats (5%)",
+      "Soya (5%)"
+    ],
+    "category": "Multigrain",
+    "inStock": true
+  },
+  {
+    "id": "p5",
+    "name": "Jowar Atta (Sorghum Flour)",
+    "nameHi": "ज्वार का आटा (सोरघम)",
+    "weight": "2 KG",
+    "price": 130,
+    "originalPrice": 150,
+    "discount": 13,
+    "rating": 4.6,
+    "reviews": 420,
+    "image": "/images/jowar_flour.jpg",
+    "description": "Freshly ground gluten-free sorghum flour. Great for weight management and diabetics.",
+    "descriptionHi": "ताज़ा पिसा हुआ ग्लूटेन-फ्री ज्वार का आटा। वजन नियंत्रण और शुगर रोगियों के लिए बेहद फायदेमंद।",
+    "benefits": [
+      "Naturally gluten-free",
+      "Good for heart and diabetes",
+      "Aids easy digestion"
+    ],
+    "ingredients": [
+      "100% Whole White Jowar"
+    ],
+    "category": "Millets",
+    "inStock": true
+  },
+  {
+    "id": "p7",
+    "name": "Bajra Atta (Pearl Millet)",
+    "nameHi": "बाजरा का आटा (पर्ल मिलेट)",
+    "weight": "2 KG",
+    "price": 110,
+    "originalPrice": 130,
+    "discount": 15,
+    "rating": 4.7,
+    "reviews": 380,
+    "image": "/images/bajra_flour.jpg",
+    "description": "Traditional winter grain packed with iron, phosphorus, and essential minerals for strength.",
+    "descriptionHi": "पारंपरिक पौष्टिक बाजरा, आयरन और खनिजों से भरपूर जो शरीर को ताकत और गर्माहट देता है।",
+    "benefits": [
+      "Rich in natural iron",
+      "Gives sustained energy",
+      "Traditional winter staple"
+    ],
+    "ingredients": [
+      "100% Whole Green Bajra"
+    ],
+    "category": "Millets",
+    "inStock": true
+  },
+  {
+    "id": "p8",
+    "name": "Makka Atta (Yellow Maize)",
+    "nameHi": "मक्के का आटा (येलो मेज)",
+    "weight": "2 KG",
+    "price": 120,
+    "originalPrice": 140,
+    "discount": 14,
+    "rating": 4.8,
+    "reviews": 510,
+    "image": "/images/maize_flour.jpg",
+    "description": "Stone ground yellow maize flour for authentic Punjabi Makki ki Roti with Sarson ka Saag.",
+    "descriptionHi": "देसी चक्की पर पिसा पीला मक्के का आटा, स्वादिष्ट मक्के की रोटी और सरसों के साग के लिए।",
+    "benefits": [
+      "Natural carotenoids",
+      "Rich in dietary fiber",
+      "Gluten-free traditional flour"
+    ],
+    "ingredients": [
+      "100% Yellow Maize Grains"
+    ],
+    "category": "Millets",
+    "inStock": true
+  }
+]

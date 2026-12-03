@@ -25,7 +25,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { useOrders } from '@/context/OrderContext';
-import { Order, products, getCanonicalStatus } from '@/lib/data';
+import { Order, getCanonicalStatus } from '@/lib/data';
 import Link from 'next/link';
 
 const ETA_PRESETS = [
@@ -43,17 +43,21 @@ const ETA_PRESETS = [
 ];
 
 export default function AdminDashboard() {
-  const { orders, updateOrderStatus, updateOrderEstimatedDelivery, deleteOrder, fetchOrders } = useOrders();
+  const { orders, products, updateOrderStatus, updateOrderEstimatedDelivery, deleteOrder, fetchOrders } = useOrders();
   
+  const [mounted, setMounted] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [dateFilter, setDateFilter] = useState<'Today' | 'Last 7 Days' | 'Last 30 Days' | 'Custom'>('Last 7 Days');
+  const [customStartDate, setCustomStartDate] = useState(() => new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0]);
+  const [customEndDate, setCustomEndDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [customEtaModalOrder, setCustomEtaModalOrder] = useState<Order | null>(null);
   const [customEtaInput, setCustomEtaInput] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
+    setMounted(true);
     fetchOrders();
   }, [fetchOrders]);
 
@@ -149,24 +153,60 @@ export default function AdminDashboard() {
   }, [orders]);
 
   const activeOrders = uniqueOrders.filter(o => !o.isHiddenFromAdmin);
-  const totalRevenue = activeOrders.reduce((sum, order) => sum + (order.total || 0), 0);
-  const totalOrders = activeOrders.length;
+
+  const dateFilteredOrders = useMemo(() => {
+    const now = new Date();
+    const todayKey = now.toISOString().split('T')[0];
+
+    return activeOrders.filter(o => {
+      if (!o.date) return true;
+      const orderDate = new Date(o.date);
+      if (Number.isNaN(orderDate.getTime())) return true;
+
+      if (dateFilter === 'Today') {
+        return o.date.startsWith(todayKey);
+      }
+      if (dateFilter === 'Last 7 Days') {
+        const start = new Date(now);
+        start.setHours(0, 0, 0, 0);
+        start.setDate(start.getDate() - 6);
+        return orderDate >= start;
+      }
+      if (dateFilter === 'Last 30 Days') {
+        const start = new Date(now);
+        start.setHours(0, 0, 0, 0);
+        start.setDate(start.getDate() - 29);
+        return orderDate >= start;
+      }
+      if (dateFilter === 'Custom') {
+        const start = customStartDate ? new Date(`${customStartDate}T00:00:00`) : null;
+        const end = customEndDate ? new Date(`${customEndDate}T23:59:59.999`) : null;
+        if (start && orderDate < start) return false;
+        if (end && orderDate > end) return false;
+        return true;
+      }
+      return true;
+    });
+  }, [activeOrders, dateFilter, customStartDate, customEndDate]);
+
+  const totalRevenue = dateFilteredOrders.reduce((sum, order) => sum + (order.total || 0), 0);
+  const totalOrders = dateFilteredOrders.length;
   
-  const pendingOrders = activeOrders.filter(o => {
+  const pendingOrders = dateFilteredOrders.filter(o => {
     const c = getCanonicalStatus(o.status);
     return c === 'Pending' || c === 'New' || c === 'Confirmed';
   }).length;
   
-  const completedOrders = activeOrders.filter(o => getCanonicalStatus(o.status) === 'Delivered').length;
-  const cancelledOrders = activeOrders.filter(o => getCanonicalStatus(o.status) === 'Cancelled').length;
-  const totalCustomers = new Set(activeOrders.map(o => o.customerInfo?.phone).filter(Boolean)).size || 1;
+  const completedOrders = dateFilteredOrders.filter(o => getCanonicalStatus(o.status) === 'Delivered').length;
+  const cancelledOrders = dateFilteredOrders.filter(o => getCanonicalStatus(o.status) === 'Cancelled').length;
+  const totalCustomers = new Set(dateFilteredOrders.map(o => o.customerInfo?.phone).filter(Boolean)).size;
   const productsCount = products.length;
 
   // Today calculations
   const todayStr = new Date().toISOString().split('T')[0];
   const todaysOrdersList = activeOrders.filter(o => o.date && o.date.startsWith(todayStr));
-  const todaysOrders = todaysOrdersList.length || (activeOrders.length > 0 ? activeOrders.length : 0);
-  const todaysRevenue = todaysOrdersList.reduce((sum, o) => sum + (o.total || 0), 0) || totalRevenue;
+  const todaysOrders = todaysOrdersList.length;
+  const todaysRevenue = todaysOrdersList.reduce((sum, o) => sum + (o.total || 0), 0);
 
   // Pending Payments (COD pending)
   const pendingPayments = activeOrders
@@ -241,7 +281,7 @@ export default function AdminDashboard() {
 
       {/* 1. Date Filter Row - Inspired by Reference Image Ref2 */}
       <div className="bg-white p-2 sm:p-2.5 rounded-2xl border border-gray-200/80 shadow-2xs flex items-center justify-between gap-2 overflow-x-auto w-full min-w-0 scrollbar-none">
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
           {(['Today', 'Last 7 Days', 'Last 30 Days', 'Custom'] as const).map((tab) => (
             <button
               key={tab}
@@ -255,6 +295,25 @@ export default function AdminDashboard() {
               {tab}
             </button>
           ))}
+          {dateFilter === 'Custom' && (
+            <div className="flex items-center gap-1.5 pl-1">
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                aria-label="Start date"
+                className="px-2 py-1 border border-gray-200 rounded-lg text-[11px] font-semibold text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              />
+              <span className="text-[11px] text-gray-400 font-bold">to</span>
+              <input
+                type="date"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+                aria-label="End date"
+                className="px-2 py-1 border border-gray-200 rounded-lg text-[11px] font-semibold text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-emerald-700"
+              />
+            </div>
+          )}
         </div>
 
         <button
@@ -275,7 +334,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Total Revenue</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">₹{totalRevenue.toLocaleString('en-IN')}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">₹{totalRevenue.toLocaleString('en-IN')}</h3>
           </div>
         </div>
 
@@ -286,7 +345,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Total Orders</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">{totalOrders}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">{totalOrders}</h3>
           </div>
         </Link>
 
@@ -297,7 +356,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Pending Orders</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">{pendingOrders}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">{pendingOrders}</h3>
           </div>
         </Link>
 
@@ -308,7 +367,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Completed</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">{completedOrders}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">{completedOrders}</h3>
           </div>
         </Link>
 
@@ -319,7 +378,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Cancelled</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">{cancelledOrders}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">{cancelledOrders}</h3>
           </div>
         </Link>
 
@@ -330,7 +389,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Total Customers</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">{totalCustomers}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">{totalCustomers}</h3>
           </div>
         </Link>
 
@@ -341,7 +400,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Total Products</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">{productsCount}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">{productsCount}</h3>
           </div>
         </Link>
 
@@ -352,7 +411,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Today&apos;s Orders</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">{todaysOrders}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">{todaysOrders}</h3>
           </div>
         </div>
 
@@ -363,7 +422,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Today&apos;s Revenue</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">₹{todaysRevenue.toLocaleString('en-IN')}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">₹{todaysRevenue.toLocaleString('en-IN')}</h3>
           </div>
         </div>
 
@@ -374,7 +433,7 @@ export default function AdminDashboard() {
           </div>
           <div className="min-w-0">
             <p className="text-[11px] text-gray-500 font-medium truncate">Pending Payments</p>
-            <h3 className="text-sm sm:text-base font-black text-gray-900 truncate">₹{pendingPayments.toLocaleString('en-IN')}</h3>
+            <h3 suppressHydrationWarning className="text-sm sm:text-base font-black text-gray-900 truncate">₹{pendingPayments.toLocaleString('en-IN')}</h3>
           </div>
         </div>
       </div>
@@ -700,7 +759,7 @@ export default function AdminDashboard() {
               </span>
             </div>
 
-            <p className="text-xs text-gray-500 mb-4">
+            <p suppressHydrationWarning className="text-xs text-gray-500 mb-4">
               Placed on {new Date(selectedOrder.date).toLocaleString('en-IN')}
             </p>
 

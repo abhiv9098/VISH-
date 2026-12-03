@@ -825,36 +825,6 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* 6. ADMIN PORTAL ACCESS (Quick Entry for Store Owner / Staff) */}
-      <div className="bg-gradient-to-r from-[#062e1e] to-[#0b482d] text-white rounded-2xl p-4 sm:p-5 shadow-sm border border-emerald-800/40 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-300 shrink-0">
-            <ShieldCheck size={20} />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h3 className="text-xs font-black uppercase tracking-wider text-amber-300 truncate">
-                {language === 'hi' ? 'एडमिन पैनल (मालिक/स्टाफ)' : 'Admin Panel (Store Owner)'}
-              </h3>
-              <span className="bg-red-600 text-white text-[8px] font-black px-1.5 py-0.2 rounded-full animate-pulse shadow-2xs">
-                NEW
-              </span>
-            </div>
-            <p className="text-[11px] text-emerald-100/75 truncate">
-              {language === 'hi' ? 'ऑर्डर, दाम व ग्राहक संभालें' : 'Manage orders, products & settings'}
-            </p>
-          </div>
-        </div>
-
-        <Link
-          href="/admin"
-          className="bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-[#062e1e] font-black text-xs px-3.5 py-2 rounded-xl transition shadow-xs flex items-center gap-1.5 active:scale-95 shrink-0"
-        >
-          <span>{language === 'hi' ? 'खोलें' : 'Open'}</span>
-          <ChevronRight size={15} />
-        </Link>
-      </div>
-
     </div>
   );
 }

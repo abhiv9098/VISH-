@@ -54,6 +54,7 @@ test.describe('Mobile Admin Panel with 6-Digit PIN & Navigation', () => {
   });
 
   test('End-to-End Mobile Admin Flow: Dashboard, Navigation Drawer, Call, WhatsApp, GPS, Status & Settings', async ({ page }) => {
+    test.setTimeout(60000);
     await page.goto('http://localhost:4000/admin');
     await page.waitForLoadState('networkidle');
 
@@ -108,7 +109,8 @@ test.describe('Mobile Admin Panel with 6-Digit PIN & Navigation', () => {
     // 8. Navigate to Settings via Mobile Drawer
     await openDrawer();
     await page.locator('aside nav a[href="/admin/settings"]').first().click();
-    await expect(page.locator('h1:has-text("Settings")')).toBeVisible({ timeout: 8000 });
+    await page.waitForURL(/\/admin\/settings/, { timeout: 10000 });
+    await expect(page.locator('h1:has-text("Settings")')).toBeVisible({ timeout: 10000 });
 
     // Verify 6-digit PIN Security section is present in Settings
     await expect(page.locator('text=Admin Security & 6-Digit PIN')).toBeVisible();

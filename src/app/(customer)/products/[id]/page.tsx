@@ -1,17 +1,19 @@
 'use client';
 
-import { useState, use } from 'react';
+import { useState, use, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, useRouter } from 'next/navigation';
-import { products, Product } from '@/lib/data';
+import { Product } from '@/lib/data';
 import { useCart } from '@/context/CartContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { useOrders } from '@/context/OrderContext';
 import { Star, Truck, ShieldCheck, Minus, Plus, ShoppingBag, ArrowLeft } from 'lucide-react';
 import ProductCard from '@/components/ProductCard';
 
 export default function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
+  const { products } = useOrders();
   const product = products.find(p => p.id === resolvedParams.id);
   const { addToCart, clearCart } = useCart();
   const { language, t } = useLanguage();
@@ -19,6 +21,12 @@ export default function ProductDetailPage({ params }: { params: Promise<{ id: st
   const [added, setAdded] = useState(false);
   const [imgSrc, setImgSrc] = useState(product?.image || '/images/wheat_flour.jpg');
   const router = useRouter();
+
+  useEffect(() => {
+    if (product?.image) {
+      setImgSrc(product.image);
+    }
+  }, [product?.image]);
 
   if (!product) return notFound();
 

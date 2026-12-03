@@ -207,7 +207,7 @@ export default function CustomersPage() {
           </div>
           <div>
             <p className="text-[11px] text-gray-500 font-medium">Total Revenue</p>
-            <h3 className="text-base font-black text-gray-900">₹{totalRevenueAcrossCustomers.toLocaleString('en-IN')}</h3>
+            <h3 suppressHydrationWarning className="text-base font-black text-gray-900">₹{totalRevenueAcrossCustomers.toLocaleString('en-IN')}</h3>
           </div>
         </div>
       </div>

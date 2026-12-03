@@ -17,11 +17,16 @@ import {
   ExternalLink,
   Eye,
   X,
-  Edit3
+  Edit3,
+  Printer,
+  Download,
+  FileSpreadsheet
 } from 'lucide-react';
 import { useOrders } from '@/context/OrderContext';
 import { Order, products, getCanonicalStatus } from '@/lib/data';
 import { checkDeliveryFeasibility } from '@/lib/delivery';
+import ThermalBillSlip from '@/components/ThermalBillSlip';
+import { exportOrdersToCsv } from '@/lib/exportOrdersCsv';
 
 const ETA_PRESETS = [
   { value: 'within 30 mins', label: '⚡ 30 Mins (30 मिनट)' },
@@ -57,6 +62,7 @@ export default function OrdersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [slipOrder, setSlipOrder] = useState<Order | null>(null);
   const [customEtaModalOrder, setCustomEtaModalOrder] = useState<Order | null>(null);
   const [customEtaInput, setCustomEtaInput] = useState('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -261,17 +267,34 @@ export default function OrdersPage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
           {uniqueOrders.length > 0 && (
-            <button
-              onClick={() => {
-                if (confirm('Are you sure you want to remove all test orders? This will clear all orders.')) {
-                  clearAllOrders();
-                }
-              }}
-              className="inline-flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs px-3 py-2 rounded-xl transition cursor-pointer shadow-2xs"
-            >
-              <Trash2 size={14} />
-              <span>Clear All Orders</span>
-            </button>
+            <>
+              <button
+                onClick={() => {
+                  const targetList = filteredOrders.length > 0 ? filteredOrders : uniqueOrders;
+                  const res = exportOrdersToCsv(targetList, 'Vishwakarma_Orders_Report');
+                  if (res.success) {
+                    showToast(`📊 Exported ${res.count} orders to Excel/CSV successfully!`);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-xs px-3 py-2 rounded-xl transition cursor-pointer shadow-2xs active:scale-95"
+                title="Download CSV sales report for Excel / Google Sheets"
+              >
+                <Download size={14} className="text-emerald-700" />
+                <span>Export CSV ({filteredOrders.length})</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  if (confirm('Are you sure you want to remove all test orders? This will clear all orders.')) {
+                    clearAllOrders();
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs px-3 py-2 rounded-xl transition cursor-pointer shadow-2xs"
+              >
+                <Trash2 size={14} />
+                <span>Clear All Orders</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -304,7 +327,7 @@ export default function OrdersPage() {
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
+                <span suppressHydrationWarning className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
                   isSelected ? 'bg-[#f59e0b] text-[#062e1e]' : 'bg-gray-200 text-gray-700'
                 }`}>
                   {tab.count}
@@ -602,6 +625,15 @@ export default function OrdersPage() {
 
                   <div className="flex items-center gap-1">
                     <button
+                      onClick={() => setSlipOrder(order)}
+                      className="px-2 py-1 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg border border-emerald-300 transition cursor-pointer active:scale-95 flex items-center gap-1 text-[10.5px] font-bold"
+                      title="Print Thermal Packaging Slip & Delivery GPS QR Code"
+                    >
+                      <Printer size={12} className="text-emerald-700" />
+                      <span>Slip</span>
+                    </button>
+
+                    <button
                       onClick={() => setSelectedOrder(order)}
                       className="p-1 text-gray-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg border border-gray-200 transition cursor-pointer active:scale-95"
                       title="View Full Details"
@@ -668,7 +700,7 @@ export default function OrdersPage() {
               </span>
             </div>
 
-            <p className="text-xs text-gray-500 mb-4">
+            <p suppressHydrationWarning className="text-xs text-gray-500 mb-4">
               Placed on {new Date(selectedOrder.date).toLocaleString('en-IN')}
             </p>
 
@@ -759,10 +791,19 @@ export default function OrdersPage() {
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex items-center justify-between gap-2">
+              <button
+                onClick={() => {
+                  setSlipOrder(selectedOrder);
+                }}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-95"
+              >
+                <Printer size={14} />
+                <span>Print Thermal Slip (पर्ची प्रिंट करें)</span>
+              </button>
               <button
                 onClick={() => setSelectedOrder(null)}
-                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold transition"
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-bold transition cursor-pointer"
               >
                 Close
               </button>
@@ -882,6 +923,13 @@ export default function OrdersPage() {
           </div>
         </div>
       )}
+
+      {/* Thermal Bill & Packaging Slip Modal */}
+      <ThermalBillSlip
+        order={slipOrder}
+        isOpen={Boolean(slipOrder)}
+        onClose={() => setSlipOrder(null)}
+      />
 
       {/* Floating Toast Notification */}
       {toastMessage && (

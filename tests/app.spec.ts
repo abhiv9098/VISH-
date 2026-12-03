@@ -104,8 +104,12 @@ test.describe('Vishwakarma Atta Chakki E2E Tests', () => {
     }
     await page.click('button:has-text("Confirm & Place Order"), button:has-text("ऑर्डर कन्फ़र्म करें")');
 
-    // Customer is redirected to My Orders page (/order)
-    await expect(page).toHaveURL(/\/order/, { timeout: 15000 });
+    // Customer sees success screen and transitions to My Orders page (/order?newOrder=...)
+    const trackOrderBtn = page.locator('button:has-text("Track Order Status"), button:has-text("ऑर्डर ट्रैक करें")').first();
+    if (await trackOrderBtn.isVisible({ timeout: 4000 }).catch(() => false)) {
+      await trackOrderBtn.click();
+    }
+    await page.waitForURL(/\/order\?newOrder=/, { timeout: 15000 });
 
     // Verify order is displayed in My Orders
     await expect(page.getByText('Test Customer Raj').first()).toBeVisible({ timeout: 10000 });
@@ -218,6 +222,7 @@ test.describe('Vishwakarma Atta Chakki E2E Tests', () => {
 
   test('8. Admin Dashboard & Navigation: Displays metrics and links to sub-modules', async ({ page }) => {
     await page.goto('/admin');
+    await page.waitForLoadState('networkidle');
 
     // Verify Admin Header Title
     await expect(page.locator('header h1:has-text("Dashboard")')).toBeVisible();
@@ -227,12 +232,12 @@ test.describe('Vishwakarma Atta Chakki E2E Tests', () => {
     await expect(page.locator('text=Total Orders')).toBeVisible();
 
     // Navigate to Admin Products via sidebar
-    await page.click('aside nav a:has-text("Products")');
+    await page.locator('aside nav a[href="/admin/products"]').first().click();
     await expect(page).toHaveURL(/\/admin\/products/);
     await expect(page.locator('header h1:has-text("Products")')).toBeVisible();
 
     // Check Back to Dashboard link works
-    await page.click('aside nav a:has-text("Dashboard")');
+    await page.locator('aside nav a[href="/admin"]').first().click();
     await expect(page).toHaveURL(/\/admin$/);
   });
 

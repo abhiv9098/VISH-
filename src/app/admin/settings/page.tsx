@@ -26,52 +26,17 @@ import {
   Wifi
 } from 'lucide-react';
 import { useOrders } from '@/context/OrderContext';
-
-type StoreSettings = {
-  storeName: string;
-  tagline: string;
-  contactPhone: string;
-  whatsappPhone: string;
-  address: string;
-  operatingHours: string;
-  deliveryChargeStandard: number;
-  deliveryChargeExpress: number;
-  freeDeliveryThreshold: number;
-  codEnabled: boolean;
-  upiEnabled: boolean;
-  upiId: string;
-  soundAlertsEnabled: boolean;
-};
-
-const defaultSettings: StoreSettings = {
-  storeName: 'Vishwakarma Atta Chakki & Fresh Flour Store',
-  tagline: '100% Pure, Stone Milled Fresh Chakki Atta',
-  contactPhone: '+91 98932 49212',
-  whatsappPhone: '+91 98932 49212',
-  address: 'Near Vishwakarma Mandir, Main Market, Sonkach, Dewas, Madhya Pradesh, 455118',
-  operatingHours: '08:00 AM - 08:00 PM (Everyday)',
-  deliveryChargeStandard: 30,
-  deliveryChargeExpress: 50,
-  freeDeliveryThreshold: 500,
-  codEnabled: true,
-  upiEnabled: true,
-  upiId: '9893249212@upi',
-  soundAlertsEnabled: true
-};
+import { StoreSettings, defaultStoreSettings } from '@/lib/settings';
 
 export default function SettingsPage() {
-  const { deliverySettings, updateDeliverySettings } = useOrders();
-  const [formData, setFormData] = useState<StoreSettings>(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('vishwakarma_store_settings');
-      if (saved) {
-        try {
-          return { ...defaultSettings, ...JSON.parse(saved) };
-        } catch {}
-      }
-    }
-    return defaultSettings;
-  });
+  const { storeSettings, updateStoreSettings } = useOrders();
+  const [formData, setRawFormData] = useState<StoreSettings>(storeSettings);
+  const [isDirty, setIsDirty] = useState(false);
+
+  const setFormData = (updater: StoreSettings | ((prev: StoreSettings) => StoreSettings)) => {
+    setIsDirty(true);
+    setRawFormData(updater);
+  };
 
   const [savedSuccess, setSavedSuccess] = useState(false);
 
@@ -98,40 +63,24 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    // Sync free delivery threshold from OrderContext if present
-    if (deliverySettings && deliverySettings.threshold) {
-      setFormData(prev => ({
-        ...prev,
-        freeDeliveryThreshold: deliverySettings.threshold,
-        deliveryChargeStandard: deliverySettings.chargeAbove || prev.deliveryChargeStandard,
-        deliveryChargeExpress: deliverySettings.chargeBelow || prev.deliveryChargeExpress,
-      }));
+    if (!isDirty && storeSettings) {
+      setRawFormData(storeSettings);
     }
-  }, [deliverySettings]);
+  }, [storeSettings, isDirty]);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('vishwakarma_store_settings', JSON.stringify(formData));
-    }
-
-    // Sync with order delivery settings
-    updateDeliverySettings({
-      threshold: formData.freeDeliveryThreshold,
-      chargeBelow: formData.deliveryChargeExpress,
-      chargeAbove: formData.deliveryChargeStandard
-    });
-
+    await updateStoreSettings(formData);
+    setIsDirty(false);
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3500);
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (confirm('Reset store settings to original defaults?')) {
-      setFormData(defaultSettings);
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('vishwakarma_store_settings', JSON.stringify(defaultSettings));
-      }
+      setRawFormData(defaultStoreSettings);
+      await updateStoreSettings(defaultStoreSettings);
+      setIsDirty(false);
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
     }
@@ -198,6 +147,7 @@ export default function SettingsPage() {
     if (confirm('Lock admin panel now? You will need your 6-digit PIN to access again.')) {
       try {
         localStorage.removeItem('vishwakarma_admin_session');
+        localStorage.setItem('vishwakarma_admin_locked', '1');
       } catch {}
       window.location.reload();
     }
@@ -662,6 +612,19 @@ export default function SettingsPage() {
               <p className="text-[11px] text-gray-500">Play chime when new customer orders arrive in real time</p>
             </div>
           </div>
+
+          <label className="flex items-center justify-between p-3.5 bg-gray-50/80 rounded-xl border border-gray-200 cursor-pointer hover:bg-gray-100/60 transition text-xs">
+            <div>
+              <p className="font-bold text-gray-900">Require 6-Digit PIN on Admin Entry</p>
+              <p className="text-[11px] text-gray-500">Ask for your 6-digit admin PIN whenever opening Admin Panel on an unverified browser</p>
+            </div>
+            <input
+              type="checkbox"
+              checked={formData.requirePinOnEntry}
+              onChange={e => setFormData({ ...formData, requirePinOnEntry: e.target.checked })}
+              className="w-4 h-4 accent-emerald-700 cursor-pointer"
+            />
+          </label>
 
           <label className="flex items-center justify-between p-3.5 bg-gray-50/80 rounded-xl border border-gray-200 cursor-pointer hover:bg-gray-100/60 transition text-xs">
             <div>

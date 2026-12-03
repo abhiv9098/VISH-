@@ -276,6 +276,8 @@ export type Order = {
   date: string;
   items: OrderItem[];
   total: number;
+  subtotal?: number;
+  deliveryFee?: number;
   status: OrderStatus;
   statusUpdatedAt?: string;
   advancePaid?: number;
